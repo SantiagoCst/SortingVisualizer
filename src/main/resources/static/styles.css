@@ -1,0 +1,229 @@
+:root {
+    --console-bg: #0B0E14;
+    --console-panel: #161B26;
+    --console-line: #232A38;
+    --console-text: #F2F4F8;
+    --console-dim: #7C8699;
+
+    --bar-idle: #5C6B85;
+    --bar-compare: #E14B4B;
+    --bar-swap: #3B82F6;
+    --bar-sorted: #38507A;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--console-bg);
+    font-family: 'Inter', sans-serif;
+}
+
+.font-display {
+    font-family: 'Space Grotesk', sans-serif;
+}
+
+.font-mono {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.font-body {
+    font-family: 'Inter', sans-serif;
+}
+
+.bg-console-bg {
+    background-color: var(--console-bg);
+}
+
+.bg-console-panel-40 {
+    background-color: rgba(22, 27, 38, 0.5);
+}
+
+.text-console-text {
+    color: var(--console-text);
+}
+
+.text-console-dim {
+    color: var(--console-dim);
+}
+
+.border-console-line {
+    border-color: var(--console-line);
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.control-group label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--console-dim);
+}
+
+.control-group input,
+.control-group select {
+    background-color: var(--console-panel);
+    border: 1px solid var(--console-line);
+    color: var(--console-text);
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.4rem;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.15s ease;
+}
+
+.control-group input:focus,
+.control-group select:focus {
+    border-color: var(--bar-swap);
+}
+
+.btn-primary,
+.btn-secondary {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 0.6rem 1rem;
+    border-radius: 0.4rem;
+    cursor: pointer;
+    border: none;
+    transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.btn-primary {
+    background-color: var(--bar-swap);
+    color: var(--console-bg);
+    width: 100%;
+}
+
+.btn-secondary {
+    background-color: transparent;
+    border: 1px solid var(--console-line);
+    color: var(--console-text);
+    width: 100%;
+}
+
+.btn-primary:hover,
+.btn-secondary:hover {
+    opacity: 0.85;
+}
+
+.btn-primary:active,
+.btn-secondary:active {
+    transform: scale(0.98);
+}
+
+.btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.visualizer-panel {
+    background-color: var(--console-panel);
+    border: 1px solid var(--console-line);
+    border-radius: 0.6rem;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+}
+
+.panel-header h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+.badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    background-color: var(--console-bg);
+    border: 1px solid var(--console-line);
+    color: var(--bar-swap);
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+}
+
+.bars-container {
+    flex: 1;
+    min-height: 280px;
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    background-color: var(--console-bg);
+    border-radius: 0.4rem;
+    padding: 0.75rem;
+}
+
+.bar {
+    flex: 1;
+    background-color: var(--bar-idle);
+    border-radius: 2px 2px 0 0;
+    transition: height 0.08s linear, background-color 0.08s linear, box-shadow 0.08s linear;
+}
+
+.bar.comparing {
+    background-color: var(--bar-compare);
+    box-shadow: 0 0 10px rgba(225, 75, 75, 0.55);
+}
+
+.bar.swapped {
+    background-color: var(--bar-swap);
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.55);
+}
+
+.bar.sorted {
+    background-color: var(--bar-sorted);
+}
+
+.stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--console-line);
+}
+
+.stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.stat-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--console-dim);
+}
+
+.stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--console-text);
+}
+
+#panelTwo.hidden-panel {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bar {
+        transition: none;
+    }
+}
