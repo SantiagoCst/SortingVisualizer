@@ -7,6 +7,8 @@ const algorithmOneSelect = document.getElementById("algorithmOneSelect");
 const algorithmTwoSelect = document.getElementById("algorithmTwoSelect");
 const speedInput = document.getElementById("speedInput");
 const playButton = document.getElementById("playButton");
+const resumeButton = document.getElementById("resumeButton");
+const resetButton = document.getElementById("resetButton");
 
 const panelTwo = document.getElementById("panelTwo");
 
@@ -27,7 +29,12 @@ const panels = {
         complexity: document.getElementById("complexityOne"),
         step: document.getElementById("stepOne"),
         totalSteps: document.getElementById("totalStepsOne"),
-        intervalId: null
+        intervalId: null,
+        resolve: null,
+        steps: null,
+        currentIndex: 0,
+        originalArray: null,
+        algorithm: null
     },
     two: {
         title: document.getElementById("panelTwoTitle"),
@@ -37,15 +44,31 @@ const panels = {
         complexity: document.getElementById("complexityTwo"),
         step: document.getElementById("stepTwo"),
         totalSteps: document.getElementById("totalStepsTwo"),
-        intervalId: null
+        intervalId: null,
+        resolve: null,
+        steps: null,
+        currentIndex: 0,
+        originalArray: null,
+        algorithm: null
     }
 };
 
+// "idle"    -> nada corriendo, nada pausado (solo se ve Play)
+// "running" -> animación en curso (solo se ve Stop)
+// "paused"  -> detenido a mitad de camino (se ven Resume y Reset)
+let visualizationState = "idle";
+
 randomButton.addEventListener("click", generateRandomArray);
-playButton.addEventListener("click", playVisualization);
+playButton.addEventListener("click", handlePlayButtonClick);
+resumeButton.addEventListener("click", handleResumeClick);
+resetButton.addEventListener("click", handleResetClick);
 algorithmTwoSelect.addEventListener("change", updatePanelTwoVisibility);
+randomSizeInput.addEventListener("input", () => {
+    arrayInput.value = "";
+});
 
 updatePanelTwoVisibility();
+setVisualizationState("idle");
 
 function generateRandomArray() {
     const minSize = parseInt(randomSizeInput.min, 10);
@@ -114,6 +137,38 @@ async function fetchSortSteps(array, algorithm) {
     return response.json();
 }
 
+function handlePlayButtonClick() {
+    if (visualizationState === "running") {
+        pauseVisualization();
+    } else {
+        playVisualization();
+    }
+}
+
+function setVisualizationState(state) {
+    visualizationState = state;
+
+    if (state === "running") {
+        playButton.textContent = "■ Stop";
+        playButton.classList.remove("btn-primary");
+        playButton.classList.add("btn-stop");
+        playButton.classList.remove("hidden-panel");
+        resumeButton.classList.add("hidden-panel");
+        resetButton.classList.add("hidden-panel");
+    } else if (state === "paused") {
+        playButton.classList.add("hidden-panel");
+        resumeButton.classList.remove("hidden-panel");
+        resetButton.classList.remove("hidden-panel");
+    } else {
+        playButton.textContent = "▶ Play";
+        playButton.classList.remove("btn-stop");
+        playButton.classList.add("btn-primary");
+        playButton.classList.remove("hidden-panel");
+        resumeButton.classList.add("hidden-panel");
+        resetButton.classList.add("hidden-panel");
+    }
+}
+
 async function playVisualization() {
     let array = parseArrayInput();
 
@@ -127,7 +182,9 @@ async function playVisualization() {
     const speed = parseInt(speedInput.value, 10);
 
     stopAllAnimations();
-    playButton.disabled = true;
+    resetPanelState(panels.one);
+    resetPanelState(panels.two);
+    setVisualizationState("running");
 
     try {
         const requests = [runPanel(panels.one, array, algorithmOne, speed)];
@@ -136,19 +193,71 @@ async function playVisualization() {
             requests.push(runPanel(panels.two, array, algorithmTwo, speed));
         }
 
-        await Promise.all(requests);
+        const results = await Promise.all(requests);
+        const wasPaused = results.some((result) => result === "paused");
+
+        setVisualizationState(wasPaused ? "paused" : "idle");
     } catch (error) {
         alert("No se pudo conectar con el backend. Verifica que esté corriendo en " + API_URL);
         console.error(error);
-    } finally {
-        playButton.disabled = false;
+        setVisualizationState("idle");
     }
+}
+
+function pauseVisualization() {
+    stopAllAnimations();
+}
+
+function handleResumeClick() {
+    const speed = parseInt(speedInput.value, 10);
+
+    setVisualizationState("running");
+
+    const requests = [];
+
+    if (panels.one.steps !== null) {
+        requests.push(resumePanel(panels.one, speed));
+    }
+
+    if (panels.two.steps !== null) {
+        requests.push(resumePanel(panels.two, speed));
+    }
+
+    Promise.all(requests).then((results) => {
+        const wasPaused = results.some((result) => result === "paused");
+        setVisualizationState(wasPaused ? "paused" : "idle");
+    });
+}
+
+function handleResetClick() {
+    stopAllAnimations();
+    resetPanelState(panels.one);
+    resetPanelState(panels.two);
+    setVisualizationState("idle");
+}
+
+function resetPanelState(panel) {
+    panel.steps = null;
+    panel.currentIndex = 0;
+    panel.originalArray = null;
+    panel.algorithm = null;
+    panel.comparisons.textContent = "0";
+    panel.step.textContent = "0";
+    panel.totalSteps.textContent = "0";
+    panel.time.textContent = "0";
+    panel.complexity.textContent = "-";
+    panel.bars.innerHTML = "";
 }
 
 async function runPanel(panel, array, algorithm, speed) {
     panel.title.textContent = algorithmNames[algorithm];
+    panel.algorithm = algorithm;
+    panel.originalArray = array;
 
     const response = await fetchSortSteps(array, algorithm);
+
+    panel.steps = response.steps;
+    panel.currentIndex = 0;
 
     panel.complexity.textContent = response.complexity;
     panel.time.textContent = response.timeMs;
@@ -158,25 +267,35 @@ async function runPanel(panel, array, algorithm, speed) {
 
     renderBars(panel, array);
 
+    return runStepsFromCurrentIndex(panel, speed);
+}
+
+function resumePanel(panel, speed) {
+    return runStepsFromCurrentIndex(panel, speed);
+}
+
+function runStepsFromCurrentIndex(panel, speed) {
     return new Promise((resolve) => {
-        let currentIndex = 0;
-        const steps = response.steps;
+        const steps = panel.steps;
+
+        panel.resolve = resolve;
 
         panel.intervalId = setInterval(() => {
-            if (currentIndex >= steps.length) {
+            if (panel.currentIndex >= steps.length) {
                 clearInterval(panel.intervalId);
                 panel.intervalId = null;
-                playCompletionWave(panel).then(resolve);
+                panel.resolve = null;
+                playCompletionWave(panel).then(() => resolve("finished"));
                 return;
             }
 
-            const step = steps[currentIndex];
+            const step = steps[panel.currentIndex];
             renderStep(panel, step);
 
-            panel.comparisons.textContent = currentIndex + 1;
-            panel.step.textContent = currentIndex + 1;
+            panel.comparisons.textContent = panel.currentIndex + 1;
+            panel.step.textContent = panel.currentIndex + 1;
 
-            currentIndex++;
+            panel.currentIndex++;
         }, speed);
     });
 }
@@ -214,6 +333,10 @@ function playCompletionWave(panel) {
         const waveStepMs = 35;
         const glowDurationMs = 220;
 
+        for (const bar of bars) {
+            bar.classList.remove("comparing", "swapped");
+        }
+
         if (bars.length === 0) {
             resolve();
             return;
@@ -247,6 +370,12 @@ function stopAllAnimations() {
         if (panel.intervalId !== null) {
             clearInterval(panel.intervalId);
             panel.intervalId = null;
+        }
+
+        if (panel.resolve !== null) {
+            const resolveFn = panel.resolve;
+            panel.resolve = null;
+            resolveFn("paused");
         }
     }
 }
